@@ -71,10 +71,14 @@ struct string_pool
 	} \
 }
 
-#define append_str_pool_empty(str_pool) { \
-	append_array((str_pool), calloc(1, sizeof(struct string_pool_buffer))); \
-	(str_pool)->buffer[(str_pool)->size - 1]->remaining = STRING_POOL_BUFFER_SIZE; \
-	if((str_pool)->buffer[(str_pool)->size - 1] == NULL) { perror("failed to allocate buffer"); abort(); } \
+static inline
+void
+append_str_pool_empty(
+		struct string_pool *str_pool)
+{
+	append_array(str_pool, calloc(1, sizeof(struct string_pool_buffer)));
+	str_pool->buffer[str_pool->size - 1]->remaining = STRING_POOL_BUFFER_SIZE;
+	if(str_pool->buffer[str_pool->size - 1] == NULL) { perror("failed to allocate buffer"); abort(); }
 }
 
 static inline
@@ -155,6 +159,9 @@ main(
 	struct path_stack path_arr = {0};
 	init_array(&path_arr, PATH_MAX);
 
+	char base_path[PATH_MAX] = {0};
+	size_t base_path_size = 0;
+
 	// search
 	while(next_list.size > 0)
 	{
@@ -172,21 +179,14 @@ main(
 		path_elem = &path_arr.buffer[path_arr.size - 1]; // WARN(andrew): you cannot insert after this cache
 
 		// generate base path
-		char base_path[PATH_MAX] = {0};
-		{
-			char *temp_path = base_path;
-			for(size_t i = 0;
-					i < path_arr.size;
-					i++)
-			{
-				// WARN(andrew): assumes path never exceeds PATH_MAX
-				temp_path = mempcpy(
-						temp_path,
-						path_arr.buffer[i].directory.start,
-						path_arr.buffer[i].directory.length);
-				*(temp_path++) = '/';
-			}
-		}
+		// WARN(andrew): assuming that: the path length < PATH_MAX
+		memcpy(
+				base_path + base_path_size,
+				path_elem->directory.start,
+				path_elem->directory.length);
+		base_path_size += path_elem->directory.length + 1;
+		base_path[base_path_size - 1] = '/';
+		base_path[base_path_size] = '\0';
 
 		// enter new dir
 		path_elem->dir_handle = opendir(base_path);
@@ -219,6 +219,7 @@ main(
 		while(path_arr.size > 0
 				&& path_arr.buffer[path_arr.size - 1].position >= next_list.size)
 		{
+			base_path_size -= path_arr.buffer[path_arr.size - 1].directory.length + 1;
 			path_arr.size--;
 			closedir(path_arr.buffer[path_arr.size].dir_handle);
 		}
