@@ -141,7 +141,7 @@ main(
 	static_assert(
 			STRING_POOL_BUFFER_SIZE >= PATH_MAX,
 			"string pool buffer size is not greater than path max");
-	chdir("../..");
+	chdir("../.."); // TODO(andrew): allow user to change path
 
 	struct string_pool str_pool = {0};
 	init_array(&str_pool, 4096);
@@ -219,6 +219,7 @@ main(
 				} break;
 
 				default: {
+					// PERF(andrew): wasting memory by always copying the path to the file
 					size_t temp_length = base_path_size + entry_size;
 					char *temp_str = alloc_string_pool(&str_pool, temp_length);
 					memcpy(temp_str, base_path, base_path_size);
