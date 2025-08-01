@@ -190,28 +190,47 @@ main(
 
 		// enter new dir
 		path_elem->dir_handle = opendir(base_path);
-		if(path_elem->dir_handle == NULL) { log_error("failed to opendir(%s)(%d)", base_path, errno); goto EXIT; }
-
-		// search subdir
-		struct dirent *entry;
-		while((entry = readdir(path_elem->dir_handle)) != NULL)
+		if(path_elem->dir_handle == NULL) // open failed
 		{
-			if(entry->d_name[0] == '.') { continue; }
-
-			size_t entry_size = strlen(entry->d_name);
-			switch(entry->d_type)
+			if(errno != EACCES)
 			{
-			case DT_DIR: {
-				append_array(
-						&next_list,
-						copy_string_pool(&str_pool, entry->d_name, entry_size));
-			} break;
+				log_error("failed to opendir(%s): %d", base_path, errno);
+				goto EXIT;
+			}
+			else
+			{
+				log_error("failed to opendir(%s): permission denied: %d", base_path, errno);
+			}
+		}
+		else // search subdir
+		{
+			struct dirent *entry;
+			while((entry = readdir(path_elem->dir_handle)) != NULL)
+			{
+				if(entry->d_name[0] == '.') { continue; }
 
-			default: {
-				append_array(
-						&found_list,
-						copy_string_pool(&str_pool, entry->d_name, entry_size));
-			} break;
+				size_t entry_size = strlen(entry->d_name);
+				switch(entry->d_type)
+				{
+				case DT_DIR: {
+					append_array(
+							&next_list,
+							copy_string_pool(&str_pool, entry->d_name, entry_size));
+				} break;
+
+				default: {
+					size_t temp_length = base_path_size + entry_size;
+					char *temp_str = alloc_string_pool(&str_pool, temp_length);
+					memcpy(temp_str, base_path, base_path_size);
+					memcpy(temp_str + base_path_size, entry->d_name, entry_size);
+					append_array(
+							&found_list,
+							((struct string) {
+								.start = temp_str,
+								.length = temp_length,
+							}));
+				} break;
+				}
 			}
 		}
 
